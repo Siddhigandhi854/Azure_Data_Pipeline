@@ -1,0 +1,11 @@
+{
+    "name": "LS_AdlsGen2",
+    "type": "Microsoft.DataFactory/factories/linkedservices",
+    "properties": {
+        "description": "Secure connection to ADLS Gen2 using Managed Identity authentication.",
+        "type": "AzureBlobFS",
+        "typeProperties": {
+            "url": "https://adlsgen2datapipeline.dfs.core.windows.net"
+        }
+    }
+}

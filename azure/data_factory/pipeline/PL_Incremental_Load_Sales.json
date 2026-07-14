@@ -1,0 +1,202 @@
+{
+    "name": "PL_Incremental_Load_Sales",
+    "properties": {
+        "description": "Orchestrates delta ingestion of Sales data utilizing watermark logic.",
+        "activities": [
+            {
+                "name": "GetOldWatermark",
+                "type": "Lookup",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "source": {
+                        "type": "AzureSqlSource",
+                        "sqlReaderQuery": "SELECT WatermarkValue FROM audit.WatermarkTable WHERE TableName = 'FactInternetSales'",
+                        "queryTimeout": "02:00:00",
+                        "partitionOption": "None"
+                    },
+                    "dataset": {
+                        "referenceName": "DS_AzureSqlTable",
+                        "type": "DatasetReference",
+                        "parameters": {
+                            "SchemaName": "audit",
+                            "TableName": "WatermarkTable"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "GetNewWatermark",
+                "type": "Lookup",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "source": {
+                        "type": "AzureSqlSource",
+                        "sqlReaderQuery": "SELECT MAX(LastModifiedDate) AS NewWatermarkValue FROM staging.StgSalesSource",
+                        "queryTimeout": "02:00:00",
+                        "partitionOption": "None"
+                    },
+                    "dataset": {
+                        "referenceName": "DS_AzureSqlTable",
+                        "type": "DatasetReference",
+                        "parameters": {
+                            "SchemaName": "staging",
+                            "TableName": "StgSalesSource"
+                        }
+                    }
+                }
+            },
+            {
+                "name": "DeltaCopySales",
+                "type": "Copy",
+                "dependsOn": [
+                    {
+                        "activity": "GetOldWatermark",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    },
+                    {
+                        "activity": "GetNewWatermark",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 1,
+                    "retryIntervalInSeconds": 60,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "source": {
+                        "type": "AzureSqlSource",
+                        "sqlReaderQuery": {
+                            "value": "SELECT * FROM staging.StgSalesSource WHERE LastModifiedDate > '@{activity('GetOldWatermark').output.firstRow.WatermarkValue}' AND LastModifiedDate <= '@{activity('GetNewWatermark').output.firstRow.NewWatermarkValue}'",
+                            "type": "Expression"
+                        },
+                        "queryTimeout": "02:00:00",
+                        "partitionOption": "None"
+                    },
+                    "sink": {
+                        "type": "AzureSqlSink",
+                        "writeBehavior": "insert",
+                        "sqlWriterStoredProcedureName": "dw.sp_MergeFactInternetSales",
+                        "disableMetricsCollection": false
+                    },
+                    "enableStaging": false
+                },
+                "inputs": [
+                    {
+                        "referenceName": "DS_AzureSqlTable",
+                        "type": "DatasetReference",
+                        "parameters": {
+                            "SchemaName": "staging",
+                            "TableName": "StgSalesSource"
+                        }
+                    }
+                ],
+                "outputs": [
+                    {
+                        "referenceName": "DS_AzureSqlTable",
+                        "type": "DatasetReference",
+                        "parameters": {
+                            "SchemaName": "dw",
+                            "TableName": "FactInternetSales"
+                        }
+                    }
+                ]
+            },
+            {
+                "name": "UpdateWatermarkValue",
+                "type": "SqlServerStoredProcedure",
+                "dependsOn": [
+                    {
+                        "activity": "DeltaCopySales",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "storedProcedureName": "audit.sp_UpdateWatermark",
+                    "storedProcedureParameters": {
+                        "TableName": {
+                            "value": "FactInternetSales",
+                            "type": "String"
+                        },
+                        "NewWatermark": {
+                            "value": {
+                                "value": "@activity('GetNewWatermark').output.firstRow.NewWatermarkValue",
+                                "type": "Expression"
+                            },
+                            "type": "DateTime"
+                        }
+                    }
+                },
+                "linkedServiceName": {
+                    "referenceName": "LS_AzureSqlDatabase",
+                    "type": "LinkedServiceReference"
+                }
+            },
+            {
+                "name": "SendFailureAlert",
+                "type": "WebActivity",
+                "dependsOn": [
+                    {
+                        "activity": "DeltaCopySales",
+                        "dependencyConditions": [
+                            "Failed"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.01:00:00",
+                    "retry": 0,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "url": "https://prod-alert-logic-app.azurewebsites.net/workflows/trigger",
+                    "method": "POST",
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": {
+                        "value": "{\n    \"pipeline\": \"@{pipeline().Pipeline}\",\n    \"runId\": \"@{pipeline().RunId}\",\n    \"status\": \"Failed\",\n    \"error\": \"Incremental Load failed during copy operation.\"\n}",
+                        "type": "Expression"
+                    }
+                }
+            }
+        ],
+        "annotations": [],
+        "lastPublishTime": "2026-07-14T12:44:00Z"
+    }
+}

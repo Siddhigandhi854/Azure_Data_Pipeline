@@ -1,0 +1,19 @@
+{
+    "name": "LS_AzureSqlDatabase",
+    "type": "Microsoft.DataFactory/factories/linkedservices",
+    "properties": {
+        "description": "Connection to Azure SQL Database with password dynamically resolved from Key Vault.",
+        "type": "AzureSqlDatabase",
+        "typeProperties": {
+            "connectionString": "Server=tcp:sqlserver-data-pipeline.database.windows.net,1433;Database=Azure_Data_Pipeline;User ID=sqladmin;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;",
+            "password": {
+                "type": "AzureKeyVaultSecret",
+                "store": {
+                    "referenceName": "LS_AzureKeyVault",
+                    "type": "LinkedServiceReference"
+                },
+                "secretName": "sql-admin-password"
+            }
+        }
+    }
+}

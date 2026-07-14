@@ -1,0 +1,11 @@
+{
+    "name": "LS_AzureKeyVault",
+    "type": "Microsoft.DataFactory/factories/linkedservices",
+    "properties": {
+        "description": "Secure connection to key vault storing connection strings and credentials.",
+        "type": "AzureKeyVault",
+        "typeProperties": {
+            "baseUrl": "https://kv-azure-data-pipeline.vault.azure.net/"
+        }
+    }
+}

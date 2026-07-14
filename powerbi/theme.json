@@ -1,0 +1,62 @@
+{
+    "name": "Corporate Executive Dark Teal & Gold",
+    "dataColors": [
+        "#002D62",
+        "#008080",
+        "#E5A93B",
+        "#4A607A",
+        "#8899A6",
+        "#FF5A5F",
+        "#4CAF50",
+        "#9C27B0"
+    ],
+    "background": "#FFFFFF",
+    "foreground": "#1F2937",
+    "tableAccent": "#002D62",
+    "visualStyles": {
+        "*": {
+            "*": {
+                "background": [
+                    {
+                        "show": true,
+                        "color": {
+                            "val": "#FFFFFF"
+                        },
+                        "transparency": 0
+                    }
+                ],
+                "border": [
+                    {
+                        "show": true,
+                        "color": {
+                            "val": "#E5E7EB"
+                        },
+                        "radius": 8
+                    }
+                ]
+            }
+        },
+        "card": {
+            "*": {
+                "labels": [
+                    {
+                        "fontSize": 11,
+                        "fontFamily": "Segoe UI Semibold",
+                        "color": {
+                            "val": "#6B7280"
+                        }
+                    }
+                ],
+                "cardTitle": [
+                    {
+                        "fontSize": 28,
+                        "fontFamily": "Segoe UI Bold",
+                        "color": {
+                            "val": "#002D62"
+                        }
+                    }
+                ]
+            }
+        }
+    }
+}

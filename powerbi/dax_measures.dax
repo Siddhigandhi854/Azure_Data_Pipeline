@@ -1,0 +1,116 @@
+-- ============================================================================
+-- DAX Measures Specification: dax_measures.dax
+-- Description: Clean, variable-optimized DAX formulas for executive KPIs.
+-- ============================================================================
+
+-- ----------------------------------------------------------------------------
+-- 1. CORE TRANSACTIONAL MEASURES
+-- ----------------------------------------------------------------------------
+
+Total Revenue = 
+VAR RevenueSum = SUM('FactInternetSales'[Revenue])
+RETURN
+    IF(ISBLANK(RevenueSum), 0, RevenueSum)
+
+Total Cost = 
+VAR CostSum = SUM('FactInternetSales'[StandardCost])
+RETURN
+    IF(ISBLANK(CostSum), 0, CostSum)
+
+Total Profit = 
+VAR Revenue = [Total Revenue]
+VAR Cost = [Total Cost]
+RETURN
+    Revenue - Cost
+
+Profit Margin % = 
+VAR Revenue = [Total Revenue]
+VAR Profit = [Total Profit]
+RETURN
+    DIVIDE(Profit, Revenue, 0)
+
+Total Orders = 
+DISTINCTCOUNT('FactInternetSales'[SalesOrderNumber])
+
+Average Order Value (AOV) = 
+VAR Revenue = [Total Revenue]
+VAR Orders = [Total Orders]
+RETURN
+    DIVIDE(Revenue, Orders, 0)
+
+Total Quantity Sold = 
+SUM('FactInternetSales'[OrderQuantity])
+
+-- ----------------------------------------------------------------------------
+-- 2. TIME-INTELLIGENCE & HISTORICAL GROWTH MEASURES
+-- ----------------------------------------------------------------------------
+
+Revenue LY = 
+CALCULATE(
+    [Total Revenue],
+    SAMEPERIODLASTYEAR('DimDate'[FullDate])
+)
+
+Revenue YoY Growth $ = 
+VAR CurrentRevenue = [Total Revenue]
+VAR LastYearRevenue = [Revenue LY]
+RETURN
+    IF(ISBLANK(LastYearRevenue), 0, CurrentRevenue - LastYearRevenue)
+
+Revenue YoY Growth % = 
+VAR GrowthDiff = [Revenue YoY Growth $]
+VAR LastYearRevenue = [Revenue LY]
+RETURN
+    DIVIDE(GrowthDiff, LastYearRevenue, 0)
+
+Revenue MTD = 
+TOTALMTD(
+    [Total Revenue],
+    'DimDate'[FullDate]
+)
+
+Revenue YTD = 
+TOTALYTD(
+    [Total Revenue],
+    'DimDate'[FullDate]
+)
+
+Revenue YTD LY = 
+CALCULATE(
+    [Revenue YTD],
+    SAMEPERIODLASTYEAR('DimDate'[FullDate])
+)
+
+Revenue YTD YoY Growth % = 
+VAR CurrentYTD = [Revenue YTD]
+VAR LastYearYTD = [Revenue YTD LY]
+RETURN
+    DIVIDE(CurrentYTD - LastYearYTD, LastYearYTD, 0)
+
+-- ----------------------------------------------------------------------------
+-- 3. CUSTOMER ANALYTICS MEASURES
+-- ----------------------------------------------------------------------------
+
+Active Customer Count = 
+DISTINCTCOUNT('FactInternetSales'[CustomerID])
+
+Customer Lifetime Value (LTV) = 
+VAR TotalRev = [Total Revenue]
+VAR Customers = [Active Customer Count]
+RETURN
+    DIVIDE(TotalRev, Customers, 0)
+
+-- ----------------------------------------------------------------------------
+-- 4. FORECASTING & TREND BASELINES
+-- ----------------------------------------------------------------------------
+
+Rolling 3-Month Sales = 
+CALCULATE(
+    [Total Revenue],
+    DATESINPERIOD('DimDate'[FullDate], MAX('DimDate'[FullDate]), -3, MONTH)
+)
+
+Rolling 3-Month Average = 
+VAR RollingSum = [Rolling 3-Month Sales]
+RETURN
+    DIVIDE(RollingSum, 3, 0)
